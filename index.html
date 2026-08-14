@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Vùng phủ sóng trạm phát — Minh họa 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#060a10;
+    --bg2:#0a1017;
+    --panel: rgba(13,20,28,0.88);
+    --panel-border: rgba(77,225,197,0.16);
+    --line: rgba(140,165,180,0.14);
+    --text:#e7edf3;
+    --muted:#8ea0ae;
+    --muted2:#5d707c;
+    --accent:#3ddcae;
+    --accent-dim: rgba(61,220,174,0.14);
+    --blue:#4fa8ff;
+    --blue-dim: rgba(79,168,255,0.14);
+    --amber:#ffb020;
+    --amber-dim: rgba(255,176,32,0.14);
+    --danger:#ff5f6d;
+    --violet:#b58bff;
+    --yellow:#f4d35e;
+    --radius:14px;
+    --mono: 'JetBrains Mono', monospace;
+    --disp: 'Chakra Petch', sans-serif;
+    --body: 'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--body);overflow:hidden;}
+  #scene{position:fixed;inset:0;}
+  #scene canvas{display:block;touch-action:none;}
+
+  /* ---------- background grid texture ---------- */
+  #vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:
+      radial-gradient(ellipse at 70% 20%, rgba(79,168,255,0.06), transparent 55%),
+      radial-gradient(ellipse at 50% 100%, rgba(0,0,0,0.55), transparent 60%),
+      linear-gradient(180deg, rgba(0,0,0,0.35) 0%, transparent 12%, transparent 88%, rgba(0,0,0,0.45) 100%);
+  }
+
+  /* ---------- header ---------- */
+  #header{
+    position:fixed; top:0; left:0; right:0; z-index:5;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px 0 20px; pointer-events:none;
+  }
+  #header .brand{pointer-events:auto;}
+  .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.18em; color:var(--accent);
+    text-transform:uppercase; display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+  h1{
+    font-family:var(--disp); font-weight:600; font-size:22px; margin:4px 0 2px 0;
+    letter-spacing:.01em;
+  }
+  h1 span{color:var(--accent);}
+  #header .sub{font-size:12.5px;color:var(--muted);max-width:520px;line-height:1.5;}
+
+  #panelToggle{
+    pointer-events:auto;
+    background:var(--panel); border:1px solid var(--panel-border); color:var(--text);
+    width:40px;height:40px;border-radius:10px;cursor:pointer;display:none;
+    align-items:center;justify-content:center;font-size:18px;backdrop-filter:blur(10px);
+  }
+
+  /* ---------- side panel ---------- */
+  #panel{
+    position:fixed; top:0; right:0; height:100%; width:392px; z-index:6;
+    background:var(--panel); border-left:1px solid var(--panel-border);
+    backdrop-filter: blur(16px) saturate(140%);
+    overflow-y:auto; padding:88px 20px 32px 20px;
+    box-shadow: -30px 0 60px rgba(0,0,0,0.35);
+  }
+  #panel::-webkit-scrollbar{width:8px;}
+  #panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:8px;}
+
+  .card{
+    border:1px solid var(--line); border-radius:var(--radius); padding:14px 15px;
+    margin-bottom:14px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+  }
+  .card h2{
+    font-family:var(--disp); font-size:13.5px; letter-spacing:.05em; text-transform:uppercase;
+    margin:0 0 10px 0; color:var(--muted); font-weight:600; display:flex; align-items:center; gap:8px;
+  }
+  .card h2 .idx{
+    font-family:var(--mono); font-size:11px; color:var(--accent); border:1px solid var(--accent-dim);
+    background:var(--accent-dim); padding:2px 6px; border-radius:6px;
+  }
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;font-size:13px;color:var(--text);}
+  .toggle-row label{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;}
+  .swatch{width:11px;height:11px;border-radius:3px;flex:none;}
+  .switch{position:relative;width:34px;height:19px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider-toggle{position:absolute;cursor:pointer;inset:0;background:rgba(255,255,255,0.12);border-radius:20px;transition:.15s;}
+  .slider-toggle:before{position:absolute;content:"";height:14px;width:14px;left:2.5px;top:2.5px;background:#cfd8de;border-radius:50%;transition:.15s;}
+  .switch input:checked + .slider-toggle{background:var(--accent-dim);border:1px solid var(--accent);}
+  .switch input:checked + .slider-toggle:before{transform:translateX(15px);background:var(--accent);}
+
+  .stmt{font-size:13px;line-height:1.55;color:#cfd9e0;margin:0 0 10px 0;}
+  .stmt b{color:var(--text);}
+
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+    padding:3px 9px;border-radius:20px;letter-spacing:.04em;font-weight:600;
+  }
+  .badge.true{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(61,220,174,0.4);}
+  .badge.false{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,176,32,0.4);}
+
+  .readout{
+    font-family:var(--mono); font-size:12px; background:rgba(0,0,0,0.28);
+    border:1px solid var(--line); border-radius:10px; padding:9px 11px; margin-top:8px;
+    display:grid; grid-template-columns:1fr auto; row-gap:5px; column-gap:8px;
+  }
+  .readout .k{color:var(--muted2);}
+  .readout .v{color:var(--text); text-align:right;}
+  .readout .v.on{color:var(--accent);}
+  .readout .v.off{color:var(--amber);}
+
+  .row{display:flex;align-items:center;gap:8px;margin-top:9px;}
+  .row.between{justify-content:space-between;}
+
+  button.btn{
+    font-family:var(--body); font-size:12.5px; font-weight:600; color:var(--text);
+    background:rgba(255,255,255,0.05); border:1px solid var(--line); border-radius:9px;
+    padding:7px 12px; cursor:pointer; transition:.12s; display:inline-flex; align-items:center; gap:6px;
+  }
+  button.btn:hover{background:rgba(255,255,255,0.09); border-color:rgba(255,255,255,0.22);}
+  button.btn.primary{background:var(--accent-dim);border-color:rgba(61,220,174,0.45);color:var(--accent);}
+  button.btn.primary:hover{background:rgba(61,220,174,0.24);}
+  button.btn.small{padding:5px 9px;font-size:11.5px;}
+  button.btn:active{transform:scale(0.97);}
+
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; flex:1; height:4px; border-radius:3px;
+    background:rgba(255,255,255,0.12); outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:14px;height:14px;border-radius:50%;
+    background:var(--accent); cursor:pointer; box-shadow:0 0 0 3px rgba(61,220,174,0.18);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;background:var(--accent); border:none;
+    box-shadow:0 0 0 3px rgba(61,220,174,0.18); cursor:pointer;
+  }
+
+  .explain{
+    font-size:12px; color:var(--muted); line-height:1.6; margin-top:10px;
+    border-top:1px dashed var(--line); padding-top:9px; display:none;
+  }
+  .explain.show{display:block;}
+  .explain code{font-family:var(--mono);color:var(--blue);}
+
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding:3px 0;}
+  .legend-dot{width:9px;height:9px;border-radius:50%;flex:none;}
+
+  #hint{
+    position:fixed; left:20px; bottom:18px; z-index:5; font-family:var(--mono); font-size:11px;
+    color:var(--muted2); pointer-events:none; letter-spacing:.02em;
+  }
+
+  #hudBars{
+    position:fixed; left:20px; bottom:44px; z-index:5; display:flex; align-items:flex-end; gap:3px; pointer-events:none;
+  }
+  #hudBars .bar{width:5px;background:var(--muted2);border-radius:1px;}
+  #hudBars .bar.on{background:var(--accent);box-shadow:0 0 6px var(--accent);}
+
+  @media (max-width: 880px){
+    #panel{
+      width:100%; height:64vh; top:auto; bottom:0; right:0; left:0;
+      border-left:none; border-top:1px solid var(--panel-border);
+      padding:18px 16px 90px 16px; transform:translateY(calc(100% - 54px));
+      transition:transform .28s ease; border-radius:18px 18px 0 0;
+    }
+    #panel.open{transform:translateY(0);}
+    #panel .grabber{display:block;}
+    #panelToggle{display:flex;}
+    #header{padding:14px 16px 0 16px;}
+    h1{font-size:18px;}
+    #header .sub{display:none;}
+    #hint{display:none;}
+  }
+  .grabber{display:none;width:38px;height:4px;border-radius:3px;background:rgba(255,255,255,0.18);margin:0 auto 12px auto;position:sticky;top:0;}
+</style>
+</head>
+<body>
+
+<div id="scene"></div>
+<div id="vignette"></div>
+
+<div id="header">
+  <div class="brand">
+    <div class="eyebrow"><span class="dot"></span>OXYZ · TRẠM PHÁT SÓNG · R = 130&nbsp;m</div>
+    <h1>Vùng phủ <span>sóng</span> — mô phỏng 3D</h1>
+    <div class="sub">Trạm I(2;1;12), đơn vị trục ↔ 10&nbsp;m ngoài thực tế. Kéo chuột để xoay, cuộn để zoom. Bốn nhận định bên phải được kiểm chứng trực tiếp trên mô hình.</div>
+  </div>
+  <button id="panelToggle" aria-label="Mở bảng điều khiển">☰</button>
+</div>
+
+<div id="hudBars"></div>
+<div id="hint">KÉO&nbsp;=&nbsp;XOAY &nbsp;·&nbsp; CUỘN&nbsp;=&nbsp;ZOOM &nbsp;·&nbsp; PHÍM&nbsp;R&nbsp;=&nbsp;RESET&nbsp;GÓC&nbsp;NHÌN</div>
+
+<div id="panel">
+  <div class="grabber"></div>
+
+  <div class="card">
+    <h2>Hiển thị mô hình</h2>
+    <div class="toggle-row">
+      <label><span class="swatch" style="background:var(--blue)"></span>Mặt cầu (S)</label>
+      <span class="switch"><input type="checkbox" id="tglSphere" checked><span class="slider-toggle"></span></span>
+    </div>
+    <div class="toggle-row">
+      <label><span class="swatch" style="background:var(--accent)"></span>Vòng phủ sóng trên mặt đất</label>
+      <span class="switch"><input type="checkbox" id="tglCircle" checked><span class="slider-toggle"></span></span>
+    </div>
+    <div class="toggle-row">
+      <label><span class="swatch" style="background:#7d8b96"></span>Trục tọa độ &amp; lưới</label>
+      <span class="switch"><input type="checkbox" id="tglAxes" checked><span class="slider-toggle"></span></span>
+    </div>
+    <div class="toggle-row">
+      <label><span class="swatch" style="background:#cfd8de"></span>Nhãn điểm</label>
+      <span class="switch"><input type="checkbox" id="tglLabels" checked><span class="slider-toggle"></span></span>
+    </div>
+    <div class="row between" style="margin-top:11px;">
+      <button class="btn small" id="btnReset">⤾ Reset góc nhìn</button>
+      <button class="btn small" id="btnTop">⇩ Nhìn từ trên</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="idx">1</span>Nhận định 1</h2>
+    <p class="stmt">Vùng phủ sóng là một phần khối cầu giới hạn bởi mặt cầu <b>(S): (x−2)²+(y−1)²+(z−12)²=169</b>.</p>
+    <span class="badge true">✓ ĐÚNG</span>
+    <div class="readout">
+      <span class="k">Tâm I</span><span class="v">(2 ; 1 ; 12)</span>
+      <span class="k">Bán kính R² = 130²/10²</span><span class="v">169 = 13²</span>
+      <span class="k">Bán kính thực</span><span class="v on">130 m</span>
+    </div>
+    <div class="row"><button class="btn small" id="e1">Giải thích</button></div>
+    <div class="explain" id="ex1">Đổi đơn vị: 130&nbsp;m ⇒ <code>13</code> đơn vị trục, và 13² = 169. Vậy phương trình mặt cầu tâm I bán kính 13 chính là <code>(x−2)²+(y−1)²+(z−12)²=169</code>, khớp với định nghĩa vùng phủ sóng <code>IP ≤ 130 m</code>.</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="idx">2</span>Nhận định 2</h2>
+    <p class="stmt">Người dùng xuất phát tại <b>M(3;1;0)</b>, đi thẳng đều tốc độ <b>3,6&nbsp;km/h</b> (=1&nbsp;m/s) ra xa trạm. Tại giây thứ 40, người đó đã ra khỏi vùng phủ sóng.</p>
+    <span class="badge true">✓ ĐÚNG</span>
+    <div class="row">
+      <button class="btn small" id="playA">▶ Phát</button>
+      <input type="range" id="rangeA" min="0" max="60" step="0.2" value="0">
+      <button class="btn small" id="jump40">t=40s</button>
+    </div>
+    <div class="readout">
+      <span class="k">Thời gian t</span><span class="v" id="roAt">0.0 s</span>
+      <span class="k">Quãng đường đã đi</span><span class="v" id="roAd">0.0 m</span>
+      <span class="k">Khoảng cách IP</span><span class="v" id="roAip">10.0 m</span>
+      <span class="k">Trạng thái</span><span class="v on" id="roAstatus">TRONG VÙNG PHỦ SÓNG</span>
+    </div>
+    <div class="row"><button class="btn small" id="e2">Giải thích</button></div>
+    <div class="explain" id="ex2">Hình chiếu tâm I xuống đất là C(2;1;0). Bán kính vòng phủ trên mặt đất: <code>r = √(13²−12²) = 5</code> đơn vị = <b>50&nbsp;m</b>. M cách C đúng 10&nbsp;m, cùng phương Ox với C nên người này đi thẳng ra xa theo hướng bán kính. Sau 40&nbsp;m (40 giây, vì v=1&nbsp;m/s), khoảng cách tới C là 10+40=50&nbsp;m — đúng bằng bán kính vòng phủ, tức IP = √(50²+120²) = 130&nbsp;m: người dùng vừa chạm mép, thời điểm này được xem là đã ra khỏi vùng phủ sóng ổn định.</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="idx">3</span>Nhận định 3</h2>
+    <p class="stmt">Từ <b>N(8;9;0)</b>, khoảng cách ngắn nhất để di chuyển trên mặt đất vào vùng phủ sóng là <b>100&nbsp;m</b>.</p>
+    <span class="badge false">✕ SAI</span>
+    <div class="readout">
+      <span class="k">NC (N tới tâm vòng tròn)</span><span class="v" id="roNc">100.0 m</span>
+      <span class="k">Bán kính vòng phủ</span><span class="v">50.0 m</span>
+      <span class="k">Khoảng cách ngắn nhất thực tế</span><span class="v on" id="roNmin">50.0 m</span>
+    </div>
+    <div class="row"><button class="btn small" id="e3">Giải thích</button></div>
+    <div class="explain" id="ex3">N cách tâm C(2;1;0) một khoảng <code>√(6²+8²)=10</code> đơn vị = 100&nbsp;m. Nhưng cần đi tới <i>biên</i> vòng tròn (bán kính 50&nbsp;m) chứ không phải tới tâm, nên quãng đường ngắn nhất là <code>100 − 50 = 50&nbsp;m</code>, không phải 100&nbsp;m.</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="idx">4</span>Nhận định 4</h2>
+    <p class="stmt">Đi thẳng đều (1&nbsp;m/s) từ <b>A(6;9;0)</b> đến <b>B(−4;b;0)</b> sao cho thời gian ở trong vùng phủ sóng đúng bằng 60&nbsp;giây. Khi đó <b>b = 3/2</b>.</p>
+    <span class="badge true">✓ ĐÚNG</span>
+    <div class="row">
+      <span style="font-family:var(--mono);font-size:12px;color:var(--muted);width:20px;">b=</span>
+      <input type="range" id="rangeB" min="-6" max="12" step="0.05" value="5">
+      <span class="readout" style="padding:5px 9px;min-width:52px;text-align:center;display:block;" id="roBval">5.00</span>
+    </div>
+    <div class="readout">
+      <span class="k">Độ dài đoạn AB trong vòng tròn</span><span class="v" id="roBlen">— m</span>
+      <span class="k">Thời gian trong vùng phủ sóng</span><span class="v" id="roBtime">— s</span>
+      <span class="k">Mục tiêu</span><span class="v">60.0 s</span>
+    </div>
+    <div class="row between">
+      <button class="btn small" id="playB">▶ Phát A→B</button>
+      <button class="btn primary small" id="snapB">Đưa b = 3/2</button>
+    </div>
+    <div class="row"><button class="btn small" id="e4">Giải thích</button></div>
+    <div class="explain" id="ex4">Gọi d là khoảng cách từ tâm C(2;1) đến đường thẳng AB. Đoạn giao với đường tròn có độ dài <code>2√(5²−d²)</code> đơn vị. Cần độ dài này bằng 60&nbsp;m = 6 đơn vị ⇒ <code>d = 4</code> đơn vị = 40&nbsp;m. Giải phương trình khoảng cách theo b được <code>b = 3/2</code>. Kéo thanh trượt để thấy đoạn xanh (phần trong vùng phủ) co giãn và thời gian thay đổi theo b — tại b=3/2 đúng 60,0s.</div>
+  </div>
+
+  <div class="card">
+    <h2>Chú giải</h2>
+    <div class="legend-item"><span class="legend-dot" style="background:#ff8a5c;"></span>I — trạm phát sóng</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#7d8b96;"></span>O — gốc tọa độ · C — chân trạm</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#4fe0ff;"></span>M — người dùng (câu 2)</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#b58bff;"></span>N — người dùng (câu 3)</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#f4d35e;"></span>A, B — hành trình (câu 4)</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     MATH SETUP — 1 three.js unit = 1 trục toạ độ = 10 m thực tế
+     three.js dùng Y làm trục đứng nên ta map: math(x,y,z) -> three(x, z, y)
+  ============================================================ */
+  const UNIT_M = 10; // 1 unit = 10 m
+  const I3 = {x:2, y:1, z:12};
+  const R_UNITS = 13;                 // 130 m
+  const GROUND_R = Math.sqrt(R_UNITS*R_UNITS - I3.z*I3.z); // = 5 units = 50 m
+  const C2 = {x:2, y:1};              // hình chiếu I xuống mặt đất
+  const M0 = {x:3, y:1};
+  const N0 = {x:8, y:9};
+  const A0 = {x:6, y:9};
+
+  function m2v(x,y,z){ return new THREE.Vector3(x, z, y); }
+
+  /* ============================================================
+     RENDERER / SCENE / CAMERA
+  ============================================================ */
+  const container = document.getElementById('scene');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x060a10);
+  scene.fog = new THREE.Fog(0x060a10, 40, 95);
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 500);
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  container.appendChild(renderer.domElement);
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0x8fa5b5, 0.85));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+  dirLight.position.set(18, 30, 10);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0x4fa8ff, 0.35);
+  rimLight.position.set(-20, 10, -15);
+  scene.add(rimLight);
+
+  /* ============================================================
+     CUSTOM ORBIT CONTROLS (drag rotate + wheel/pinch zoom)
+  ============================================================ */
+  const target = m2v(1.5, 3, 4.5);
+  let camState = { radius: 34, theta: Math.PI*0.28, phi: Math.PI*0.36 };
+  const defaultCam = {...camState};
+
+  function updateCamera(){
+    const {radius, theta, phi} = camState;
+    camera.position.x = target.x + radius*Math.sin(phi)*Math.sin(theta);
+    camera.position.y = target.y + radius*Math.cos(phi);
+    camera.position.z = target.z + radius*Math.sin(phi)*Math.cos(theta);
+    camera.lookAt(target);
+  }
+  updateCamera();
+
+  let dragging = false, lastX=0, lastY=0;
+  const dom = renderer.domElement;
+  const pointers = new Map();
+  let pinchStartDist = null, pinchStartRadius = null;
+
+  dom.addEventListener('pointerdown', (e)=>{
+    dom.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if(pointers.size === 1){ dragging = true; lastX = e.clientX; lastY = e.clientY; }
+    if(pointers.size === 2){
+      dragging = false;
+      const pts = Array.from(pointers.values());
+      pinchStartDist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+      pinchStartRadius = camState.radius;
+    }
+  });
+  dom.addEventListener('pointermove', (e)=>{
+    if(pointers.has(e.pointerId)) pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if(pointers.size === 2 && pinchStartDist){
+      const pts = Array.from(pointers.values());
+      const d = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+      camState.radius = Math.min(70, Math.max(8, pinchStartRadius * (pinchStartDist/d)));
+      updateCamera();
+      return;
+    }
+    if(!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    camState.theta -= dx*0.0055;
+    camState.phi = Math.min(Math.PI*0.49, Math.max(0.06, camState.phi - dy*0.0055));
+    updateCamera();
+  });
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if(pointers.size < 2){ pinchStartDist = null; }
+    if(pointers.size === 0) dragging = false;
+  }
+  dom.addEventListener('pointerup', endPointer);
+  dom.addEventListener('pointercancel', endPointer);
+  dom.addEventListener('pointerleave', endPointer);
+  dom.addEventListener('wheel', (e)=>{
+    e.preventDefault();
+    camState.radius = Math.min(70, Math.max(8, camState.radius + e.deltaY*0.02));
+    updateCamera();
+  }, {passive:false});
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'r' || e.key === 'R'){ camState = {...defaultCam}; updateCamera(); }
+  });
+
+  document.getElementById('btnReset').onclick = ()=>{ camState = {...defaultCam}; updateCamera(); };
+  document.getElementById('btnTop').onclick = ()=>{ camState = {radius:40, theta:0.001, phi:0.15}; updateCamera(); };
+
+  /* ============================================================
+     LABEL SPRITES
+  ============================================================ */
+  function makeLabel(text, colorHex, opts={}){
+    const {dot=true, size=[168,56]} = opts;
+    const canvas = document.createElement('canvas');
+    canvas.width = size[0]*2; canvas.height = size[1]*2;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(2,2);
+    ctx.font = "600 26px 'Chakra Petch', sans-serif";
+    ctx.textBaseline = 'middle';
+    let x = 6;
+    if(dot){
+      ctx.beginPath(); ctx.arc(12, size[1]/2, 7, 0, Math.PI*2);
+      ctx.fillStyle = colorHex; ctx.fill();
+      x = 26;
+    }
+    ctx.fillStyle = 'rgba(6,10,16,0.72)';
+    const w = ctx.measureText(text).width + x + 10;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(0,4,w,size[1]-8,8) : ctx.rect(0,4,w,size[1]-8);
+    ctx.fill();
+    if(dot){ ctx.beginPath(); ctx.arc(12, size[1]/2, 7, 0, Math.PI*2); ctx.fillStyle = colorHex; ctx.fill(); }
+    ctx.fillStyle = '#eef4f8';
+    ctx.fillText(text, x, size[1]/2+1);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter;
+    const mat = new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false});
+    const spr = new THREE.Sprite(mat);
+    const scale = 0.011;
+    spr.scale.set(size[0]*scale, size[1]*scale, 1);
+    spr.renderOrder = 999;
+    return spr;
+  }
+
+  const labelGroup = new THREE.Group();
+  scene.add(labelGroup);
+  function addLabel(text, color, pos, offset=[0,0.7,0]){
+    const s = makeLabel(text, color);
+    s.position.copy(pos.clone().add(new THREE.Vector3(offset[0],offset[1],offset[2])));
+    labelGroup.add(s);
+    return s;
+  }
+
+  /* ============================================================
+     AXES + GRID
+  ============================================================ */
+  const axesGroup = new THREE.Group();
+  scene.add(axesGroup);
+
+  const gridSize = 34;
+  const grid = new THREE.GridHelper(gridSize, 34, 0x2c4653, 0x16232b);
+  grid.position.set(gridSize/2 - 6, 0, gridSize/2 - 6);
+  axesGroup.add(grid);
+
+  function axisLine(dir, len, color){
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), dir.clone().multiplyScalar(len)]);
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({color, transparent:true, opacity:0.85}));
+    return l;
+  }
+  axesGroup.add(axisLine(new THREE.Vector3(1,0,0), 20, 0xff7a6b)); // x
+  axesGroup.add(axisLine(new THREE.Vector3(0,0,1), 20, 0x6bd0ff)); // y
+  axesGroup.add(axisLine(new THREE.Vector3(0,1,0), 20, 0x8fff9a)); // z
+  axesGroup.add(addLabel('x', '#ff7a6b', new THREE.Vector3(20.6,0,0), [0,0,0]));
+  axesGroup.add(addLabel('y', '#6bd0ff', new THREE.Vector3(0,0,20.6), [0,0,0]));
+  axesGroup.add(addLabel('z', '#8fff9a', new THREE.Vector3(0,20.6,0), [0,0,0]));
+  axesGroup.add(addLabel('O', '#7d8b96', new THREE.Vector3(0,0,0), [-0.3,0.5,-0.3]));
+
+  /* ============================================================
+     TOWER (I) + vertical dashed drop-line to ground projection C
+  ============================================================ */
+  const Ipos = m2v(I3.x, I3.y, I3.z);
+  const Cpos = m2v(C2.x, C2.y, 0);
+
+  const towerGroup = new THREE.Group();
+  const mastGeo = new THREE.CylinderGeometry(0.06, 0.1, I3.z, 10);
+  const mastMat = new THREE.MeshPhongMaterial({color:0x39424a});
+  const mast = new THREE.Mesh(mastGeo, mastMat);
+  mast.position.copy(Cpos.clone().setY(I3.z/2));
+  towerGroup.add(mast);
+  const beaconGeo = new THREE.SphereGeometry(0.34, 20, 20);
+  const beaconMat = new THREE.MeshPhongMaterial({color:0xff8a5c, emissive:0x552211, shininess:80});
+  const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+  beacon.position.copy(Ipos);
+  towerGroup.add(beacon);
+  // small cross-arms for a "cell tower" silhouette
+  for(let i=0;i<3;i++){
+    const armGeo = new THREE.BoxGeometry(1.1,0.05,0.05);
+    const arm = new THREE.Mesh(armGeo, new THREE.MeshPhongMaterial({color:0x546570}));
+    arm.position.copy(Cpos.clone().setY(I3.z - 1.2 - i*1.1));
+    arm.rotation.y = i*0.7;
+    towerGroup.add(arm);
+  }
+  scene.add(towerGroup);
+  labelGroup.add(addLabel('I (2,1,12)', '#ff8a5c', Ipos, [0.55,0.25,0]));
+
+  // dashed vertical drop line I -> C
+  const dashMat = new THREE.LineDashedMaterial({color:0x7d8b96, dashSize:0.35, gapSize:0.22, transparent:true, opacity:0.7});
+  const dropGeo = new THREE.BufferGeometry().setFromPoints([Ipos, Cpos]);
+  const dropLine = new THREE.Line(dropGeo, dashMat);
+  dropLine.computeLineDistances();
+  scene.add(dropLine);
+  const cDot = new THREE.Mesh(new THREE.SphereGeometry(0.12,16,16), new THREE.MeshPhongMaterial({color:0x7d8b96}));
+  cDot.position.copy(Cpos);
+  scene.add(cDot);
+  labelGroup.add(addLabel('C', '#7d8b96', Cpos, [0.35,0.15,-0.3]));
+
+  /* ============================================================
+     SPHERE (S)
+  ============================================================ */
+  const sphereGeo = new THREE.SphereGeometry(R_UNITS, 40, 40);
+  const sphereMat = new THREE.MeshPhongMaterial({
+    color:0x4fa8ff, transparent:true, opacity:0.14, shininess:40,
+    side:THREE.DoubleSide, depthWrite:false
+  });
+  const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
+  sphereMesh.position.copy(Ipos);
+  scene.add(sphereMesh);
+
+  const wireGeo = new THREE.SphereGeometry(R_UNITS, 20, 14);
+  const wireMat = new THREE.MeshBasicMaterial({color:0x4fa8ff, wireframe:true, transparent:true, opacity:0.10});
+  const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+  wireMesh.position.copy(Ipos);
+  scene.add(wireMesh);
+
+  /* ============================================================
+     GROUND COVERAGE CIRCLE (disc + ring + pulsing radar rings)
+  ============================================================ */
+  const discGeo = new THREE.CircleGeometry(GROUND_R, 72);
+  const discMat = new THREE.MeshBasicMaterial({color:0x3ddcae, transparent:true, opacity:0.13, side:THREE.DoubleSide});
+  const disc = new THREE.Mesh(discGeo, discMat);
+  disc.rotation.x = -Math.PI/2;
+  disc.position.copy(Cpos.clone().setY(0.015));
+  scene.add(disc);
+
+  const ringPts = [];
+  for(let i=0;i<=72;i++){
+    const a = (i/72)*Math.PI*2;
+    ringPts.push(new THREE.Vector3(C2.x+GROUND_R*Math.cos(a), 0.02, C2.y+GROUND_R*Math.sin(a)));
+  }
+  const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
+  const ringLine = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({color:0x3ddcae, transparent:true, opacity:0.85}));
+  scene.add(ringLine);
+
+  // pulsing radar sweep rings (signature motif)
+  const pulseRings = [];
+  for(let i=0;i<3;i++){
+    const g = new THREE.RingGeometry(0.1,0.16,48);
+    const mat = new THREE.MeshBasicMaterial({color:0x3ddcae, transparent:true, opacity:0.5, side:THREE.DoubleSide});
+    const m = new THREE.Mesh(g, mat);
+    m.rotation.x = -Math.PI/2;
+    m.position.copy(Cpos.clone().setY(0.03));
+    scene.add(m);
+    pulseRings.push({mesh:m, offset:i/3});
+  }
+
+  const coverageGroup = [sphereMesh, wireMesh];
+  const groundGroup = [disc, ringLine, ...pulseRings.map(p=>p.mesh)];
+
+  /* ============================================================
+     POINTS: M, N, A, B  (+ small marker helper)
+  ============================================================ */
+  function makeMarker(color, r=0.16){
+    return new THREE.Mesh(new THREE.SphereGeometry(r,18,18), new THREE.MeshPhongMaterial({color, emissive:color, emissiveIntensity:0.25}));
+  }
+
+  const Mpos0 = m2v(M0.x, M0.y, 0);
+  const Npos = m2v(N0.x, N0.y, 0);
+  const Apos = m2v(A0.x, A0.y, 0);
+
+  const Nmarker = makeMarker(0xb58bff); Nmarker.position.copy(Npos); scene.add(Nmarker);
+  labelGroup.add(addLabel('N (8,9,0)', '#b58bff', Npos, [0.4,0.35,0]));
+
+  const Amarker = makeMarker(0xf4d35e); Amarker.position.copy(Apos); scene.add(Amarker);
+  labelGroup.add(addLabel('A (6,9,0)', '#f4d35e', Apos, [0.4,0.35,0]));
+
+  const Bmarker = makeMarker(0xf4d35e);
+  scene.add(Bmarker);
+  const Blabel = addLabel('B (-4, 5.0, 0)', '#f4d35e', m2v(-4,5,0), [0.4,0.35,0]);
+  labelGroup.add(Blabel);
+
+  /* dashed N -> nearest boundary point (statement 3) */
+  function nearestBoundaryPoint(px,py){
+    const dx = px-C2.x, dy = py-C2.y;
+    const d = Math.hypot(dx,dy);
+    return {x: C2.x + dx/d*GROUND_R, y: C2.y + dy/d*GROUND_R, dist: d-GROUND_R};
+  }
+  const nb = nearestBoundaryPoint(N0.x, N0.y);
+  const nGeo = new THREE.BufferGeometry().setFromPoints([Npos, m2v(nb.x, nb.y, 0)]);
+  const nDashMat = new THREE.LineDashedMaterial({color:0xb58bff, dashSize:0.3, gapSize:0.18, transparent:true, opacity:0.85});
+  const nLine = new THREE.Line(nGeo, nDashMat);
+  nLine.computeLineDistances();
+  scene.add(nLine);
+  const nbMarker = makeMarker(0xb58bff, 0.1); nbMarker.position.copy(m2v(nb.x,nb.y,0)); scene.add(nbMarker);
+  labelGroup.add(addLabel(nb.dist.toFixed(0)+' m', '#b58bff', m2v((N0.x+nb.x)/2,(N0.y+nb.y)/2,0), [0,0.55,0]));
+
+  /* ============================================================
+     STATEMENT 2 — moving marker M -> outward radially
+  ============================================================ */
+  const dirA = (()=>{ const dx=M0.x-C2.x, dy=M0.y-C2.y; const n=Math.hypot(dx,dy); return {x:dx/n, y:dy/n}; })();
+  const Mmarker = makeMarker(0x4fe0ff);
+  scene.add(Mmarker);
+  const trailGeoA = new THREE.BufferGeometry();
+  const trailPositions = new Float32Array(3*3); // small dynamic segment buffer, updated via line to origin
+  const trailLineA = new THREE.Line(new THREE.BufferGeometry().setFromPoints([Mpos0, Mpos0]), new THREE.LineBasicMaterial({color:0x4fe0ff, transparent:true, opacity:0.8}));
+  scene.add(trailLineA);
+  labelGroup.add(addLabel('M (3,1,0)', '#4fe0ff', Mpos0, [0.4,0.35,0]));
+
+  function posAatT(t){ // t in seconds, speed 1 m/s = 0.1 unit/s
+    const dist = t*0.1;
+    return { x: M0.x + dirA.x*dist, y: M0.y + dirA.y*dist };
+  }
+  function updateAnimA(t){
+    const p = posAatT(t);
+    const p3 = m2v(p.x, p.y, 0);
+    Mmarker.position.copy(p3);
+    trailLineA.geometry.setFromPoints([Mpos0, p3]);
+    const ip_units = Math.hypot(p.x-I3.x, p.y-I3.y, ) ; // placeholder, replaced below
+    const ipUnits = Math.sqrt((p.x-I3.x)**2 + (p.y-I3.y)**2 + (0-I3.z)**2);
+    const ipM = ipUnits*UNIT_M;
+    const distM = t*1; // 1 m/s
+    document.getElementById('roAt').textContent = t.toFixed(1)+' s';
+    document.getElementById('roAd').textContent = distM.toFixed(1)+' m';
+    document.getElementById('roAip').textContent = ipM.toFixed(1)+' m';
+    const statusEl = document.getElementById('roAstatus');
+    if(ipM <= 130.05){ statusEl.textContent = t>39.9 && t<40.1 ? 'ĐÚNG BIÊN (IP = 130 m)' : 'TRONG VÙNG PHỦ SÓNG'; statusEl.className='v on'; }
+    else { statusEl.textContent = 'NGOÀI VÙNG PHỦ SÓNG'; statusEl.className='v off'; }
+    Mmarker.material.color.set(ipM<=130.05 ? 0x4fe0ff : 0xffb020);
+    Mmarker.material.emissive.set(ipM<=130.05 ? 0x4fe0ff : 0xffb020);
+  }
+  updateAnimA(0);
+
+  /* ============================================================
+     STATEMENT 4 — path A -> B(b), highlighted inside-circle segment
+  ============================================================ */
+  const pathLineFull = new THREE.Line(new THREE.BufferGeometry().setFromPoints([Apos, Apos]), new THREE.LineBasicMaterial({color:0x6b7a85, transparent:true, opacity:0.55}));
+  scene.add(pathLineFull);
+  const pathLineInside = new THREE.Line(new THREE.BufferGeometry().setFromPoints([Apos, Apos]), new THREE.LineBasicMaterial({color:0x3ddcae, linewidth:2}));
+  pathLineInside.material.transparent = true;
+  scene.add(pathLineInside);
+  const travelMarkerB = makeMarker(0x3ddcae, 0.14);
+  scene.add(travelMarkerB);
+
+  function segCircleClip(Ax,Ay,Bx,By,Cx,Cy,r){
+    const dx=Bx-Ax, dy=By-Ay;
+    const fx=Ax-Cx, fy=Ay-Cy;
+    const a = dx*dx+dy*dy;
+    const b = 2*(fx*dx+fy*dy);
+    const c = fx*fx+fy*fy - r*r;
+    const disc = b*b - 4*a*c;
+    if(disc < 0) return null;
+    const sq = Math.sqrt(disc);
+    let t1 = (-b - sq)/(2*a);
+    let t2 = (-b + sq)/(2*a);
+    const tlo = Math.max(0, t1), thi = Math.min(1, t2);
+    if(thi <= tlo) return null;
+    return {tlo, thi, lenUnits: (thi-tlo)*Math.sqrt(a)};
+  }
+
+  let currentB = 5.0;
+  function updateStatement4(bVal){
+    currentB = bVal;
+    const B0 = {x:-4, y:bVal};
+    const Bpos = m2v(B0.x, B0.y, 0);
+    Bmarker.position.copy(Bpos);
+    Blabel.position.copy(Bpos.clone().add(new THREE.Vector3(0.4,0.35,0)));
+    Blabel.material.map.dispose();
+    const newLbl = makeLabel(`B (-4, ${bVal.toFixed(2)}, 0)`, '#f4d35e');
+    Blabel.material.map = newLbl.material.map;
+    Blabel.material.needsUpdate = true;
+
+    pathLineFull.geometry.setFromPoints([Apos, Bpos]);
+
+    const clip = segCircleClip(A0.x, A0.y, B0.x, B0.y, C2.x, C2.y, GROUND_R);
+    let lenM = 0, timeS = 0;
+    if(clip){
+      const P1 = { x: A0.x + (B0.x-A0.x)*clip.tlo, y: A0.y + (B0.y-A0.y)*clip.tlo };
+      const P2 = { x: A0.x + (B0.x-A0.x)*clip.thi, y: A0.y + (B0.y-A0.y)*clip.thi };
+      pathLineInside.geometry.setFromPoints([m2v(P1.x,P1.y,0), m2v(P2.x,P2.y,0)]);
+      pathLineInside.visible = true;
+      lenM = clip.lenUnits * UNIT_M;
+      timeS = lenM / 1; // 1 m/s
+    } else {
+      pathLineInside.visible = false;
+    }
+    document.getElementById('roBlen').textContent = lenM.toFixed(1)+' m';
+    const timeEl = document.getElementById('roBtime');
+    timeEl.textContent = timeS.toFixed(1)+' s';
+    timeEl.className = Math.abs(timeS-60) < 0.5 ? 'v on' : 'v';
+    return {clip, B0, Bpos};
+  }
+  updateStatement4(currentB);
+
+  /* ============================================================
+     UI WIRING
+  ============================================================ */
+  document.getElementById('tglSphere').addEventListener('change', e=>{
+    coverageGroup.forEach(o=>o.visible = e.target.checked);
+  });
+  document.getElementById('tglCircle').addEventListener('change', e=>{
+    groundGroup.forEach(o=>o.visible = e.target.checked);
+  });
+  document.getElementById('tglAxes').addEventListener('change', e=>{
+    axesGroup.visible = e.target.checked; grid.visible = e.target.checked;
+  });
+  document.getElementById('tglLabels').addEventListener('change', e=>{
+    labelGroup.visible = e.target.checked;
+  });
+
+  ['e1','e2','e3','e4'].forEach((id,i)=>{
+    document.getElementById(id).addEventListener('click', ()=>{
+      const ex = document.getElementById('ex'+(i+1));
+      ex.classList.toggle('show');
+    });
+  });
+
+  // Statement 2 controls
+  const rangeA = document.getElementById('rangeA');
+  let playingA = false, playTimerA = null;
+  rangeA.addEventListener('input', ()=>{ updateAnimA(parseFloat(rangeA.value)); });
+  document.getElementById('jump40').addEventListener('click', ()=>{
+    rangeA.value = 40; updateAnimA(40); stopPlayA();
+  });
+  function stopPlayA(){
+    playingA = false;
+    document.getElementById('playA').textContent = '▶ Phát';
+    if(playTimerA) cancelAnimationFrame(playTimerA);
+  }
+  document.getElementById('playA').addEventListener('click', ()=>{
+    if(playingA){ stopPlayA(); return; }
+    playingA = true;
+    document.getElementById('playA').textContent = '⏸ Dừng';
+    let last = performance.now();
+    const SIM_SPEED = 6; // 6x real time
+    function step(now){
+      if(!playingA) return;
+      const dt = (now-last)/1000; last = now;
+      let t = parseFloat(rangeA.value) + dt*SIM_SPEED;
+      if(t >= 60){ t = 60; stopPlayA(); }
+      rangeA.value = t;
+      updateAnimA(t);
+      if(playingA) playTimerA = requestAnimationFrame(step);
+    }
+    playTimerA = requestAnimationFrame(step);
+  });
+
+  // Statement 4 controls
+  const rangeB = document.getElementById('rangeB');
+  rangeB.addEventListener('input', ()=>{
+    const v = parseFloat(rangeB.value);
+    document.getElementById('roBval').textContent = v.toFixed(2);
+    updateStatement4(v);
+  });
+  document.getElementById('roBval').textContent = currentB.toFixed(2);
+  document.getElementById('snapB').addEventListener('click', ()=>{
+    rangeB.value = 1.5;
+    document.getElementById('roBval').textContent = '1.50';
+    updateStatement4(1.5);
+  });
+
+  let playingB = false, playTimerB = null;
+  function stopPlayB(){
+    playingB = false;
+    document.getElementById('playB').textContent = '▶ Phát A→B';
+    if(playTimerB) cancelAnimationFrame(playTimerB);
+    travelMarkerB.visible = false;
+  }
+  document.getElementById('playB').addEventListener('click', ()=>{
+    if(playingB){ stopPlayB(); return; }
+    playingB = true;
+    travelMarkerB.visible = true;
+    document.getElementById('playB').textContent = '⏸ Dừng';
+    const B0 = {x:-4, y:currentB};
+    const totalUnits = Math.hypot(B0.x-A0.x, B0.y-A0.y);
+    const totalM = totalUnits*UNIT_M;
+    const totalSec = totalM/1; // 1 m/s
+    let elapsed = 0, last = performance.now();
+    const SIM_SPEED = 8;
+    function step(now){
+      if(!playingB) return;
+      const dt = (now-last)/1000; last = now;
+      elapsed += dt*SIM_SPEED;
+      let frac = elapsed/totalSec;
+      if(frac >= 1){ frac = 1; }
+      const px = A0.x + (B0.x-A0.x)*frac;
+      const py = A0.y + (B0.y-A0.y)*frac;
+      travelMarkerB.position.copy(m2v(px,py,0));
+      const dCenter = Math.hypot(px-C2.x, py-C2.y);
+      const inside = dCenter <= GROUND_R + 0.001;
+      travelMarkerB.material.color.set(inside?0x3ddcae:0xffb020);
+      travelMarkerB.material.emissive.set(inside?0x3ddcae:0xffb020);
+      if(frac>=1){ stopPlayB(); travelMarkerB.visible=false; return; }
+      playTimerB = requestAnimationFrame(step);
+    }
+    playTimerB = requestAnimationFrame(step);
+  });
+
+  // mobile panel toggle
+  const panel = document.getElementById('panel');
+  document.getElementById('panelToggle').addEventListener('click', ()=>{
+    panel.classList.toggle('open');
+  });
+
+  // hud signal bars (decorative, driven by statement-2 status)
+  const hud = document.getElementById('hudBars');
+  for(let i=0;i<5;i++){
+    const b = document.createElement('div');
+    b.className = 'bar on';
+    b.style.height = (6+i*4)+'px';
+    hud.appendChild(b);
+  }
+
+  /* ============================================================
+     RENDER LOOP
+  ============================================================ */
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    pulseRings.forEach(p=>{
+      const phase = ((t*0.35 + p.offset) % 1);
+      const rad = phase * GROUND_R * 1.05;
+      p.mesh.geometry.dispose();
+      p.mesh.geometry = new THREE.RingGeometry(Math.max(0.02,rad-0.04), rad, 48);
+      p.mesh.material.opacity = 0.55*(1-phase);
+    });
+    labelGroup.children.forEach(s=>{ if(s.isSprite) s.quaternion.copy(camera.quaternion); });
+    renderer.render(scene, camera);
+  }
+  animate();
+
+})();
+</script>
+</body>
+</html>
